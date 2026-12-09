@@ -1,3 +1,4 @@
+import os
 import time
 import random
 from typing import List
@@ -39,6 +40,8 @@ def sync(
             program_study = VALUES(program_study)
     """
 
+    pt_name = os.getenv("PT_NAME")
+
     try:
         with siakad_conn.cursor(dictionary=True) as siakad_cursor:
             siakad_cursor.execute(unique_lecturer_query)
@@ -55,9 +58,12 @@ def sync(
                 # Pastikan dict 'data' ada dan tidak kosong
                 data_list = search_results.get("data") if isinstance(search_results, dict) else []
 
-                if data_list:
-                    top_match = data_list[0]
+                top_match = next(
+                    (d for d in data_list if d.get("nama_pt") == pt_name),
+                    None
+                )
 
+                if top_match:
                     dosen_valid = dosenSchema(
                         dikti_id=top_match.get("id"),
                         name=top_match.get("nama"),
