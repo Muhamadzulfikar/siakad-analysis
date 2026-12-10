@@ -55,7 +55,43 @@ def add(item: dosenSchema, pddiktiDb: Session = Depends(get_pddikti_db)):
 @router.get('/compare')
 def compare(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depends(get_pddikti_db)):
     try:
-        print()
+        hasTeachingClass = (
+            select(1)
+            .where(dosen_kelas_laporan.c.dosen_uuid == dosen_list.c.uuid)
+            .exists()
+        )
+        hasAcademicGuidance = (
+            select(1)
+            .where(mahasiswa_academic_guidances.c.dosen_uuid == dosen_list.c.uuid)
+            .exists()
+        )
+        lecturerQuery = (
+            select(dosen_list.c.name.label("dosen"))
+            .where(or_(hasTeachingClass, hasAcademicGuidance))
+            .distinct()
+        )
+
+        siakadLecturer = siakadDb.execute(lecturerQuery).mappings().all()
+
+        pddiktiLecturer = pddiktiDb.execute(
+            select(Dosen.dikti_id, Dosen.name)
+        ).all()
+
+        pddiktiNames = {name for _, name in pddiktiLecturer}
+
+        missingLecturers = [
+            lecturer["dosen"]
+            for lecturer in siakadLecturer
+            if lecturer["dosen"] not in pddiktiNames
+        ]
+
+        return {
+            "total_siakad": len(siakadLecturer),
+            "total_pddikti": len(pddiktiLecturer),
+            "total_missing": len(missingLecturers),
+            "missing": missingLecturers,
+        }
+
     except ValidationError as e:
         raise HTTPException(status_code=422, detail=e.errors())
     except SQLAlchemyError as e:
