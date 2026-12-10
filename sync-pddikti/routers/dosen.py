@@ -1,14 +1,24 @@
 import os
-import time
 import random
-from typing import List
 import string
+import time
+
 from fastapi import APIRouter, Depends, HTTPException
-from mysql.connector import Error
-from pydantic import ValidationError
-from database import getPddiktiDb, getSiakadDb
-from schemas import dosenSchema
 from pddikti import Client
+from pydantic import ValidationError
+from sqlalchemy import or_, select
+from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from database import get_pddikti_db, get_siakad_db
+from models import (
+    Dosen,
+    dosen_kelas_laporan,
+    dosen_list,
+    mahasiswa_academic_guidances,
+)
+from schemas import dosenSchema
 
 router = APIRouter(
     prefix="/dosen",
@@ -16,44 +26,69 @@ router = APIRouter(
 )
 
 @router.post('/', status_code=201)
-def add(item: dosenSchema, pddiktiConn=Depends(getPddiktiDb)):
+def add(item: dosenSchema, pddiktiDb: Session = Depends(get_pddikti_db)):
     try:
-        with pddiktiConn.cursor() as pddiktiCursor:
-            query = """
-            INSERT INTO dosen (dikti_id, name, nidn, nuptk, program_study, pt_name, pt_nickname)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)"""
+        pddiktiDb.add(Dosen(
+            dikti_id=item.dikti_id,
+            name=item.name,
+            nidn="",
+            nuptk="",
+            program_study=None,
+            pt_name=None,
+            pt_nickname=None,
+        ))
 
-            pddiktiCursor.execute(query, (item.dikti_id, item.name, "", "", None, None, None))
-
-        pddiktiConn.commit()
+        pddiktiDb.commit()
 
         return {'message': 'Successfully Store Dosen'}
 
     except ValidationError as e:
-        pddiktiConn.rollback()
+        pddiktiDb.rollback()
         raise HTTPException(status_code=422, detail=e.errors())
-    except Error as e:
-        pddiktiConn.rollback()
+    except SQLAlchemyError as e:
+        pddiktiDb.rollback()
         raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
-        pddiktiConn.rollback()
+        pddiktiDb.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/sync", response_model=List[dosenSchema])
-def sync(siakadConn = Depends(getSiakadDb), pddiktiConn = Depends(getPddiktiDb)):
+@router.get('/compare')
+def compare(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depends(get_pddikti_db)):
+    try:
+        print()
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors())
+    except SQLAlchemyError as e:
+        pddiktiDb.rollback()
+        raise HTTPException(status_code=500, detail={str(e)})
+    except Exception as e:
+        pddiktiDb.rollback()
+        raise HTTPException(status_code=500, detail={str(e)})
+
+@router.post("/sync", response_model=list[dosenSchema])
+def sync(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depends(get_pddikti_db)):
     try:
         ptName = string.capwords(os.getenv("PT_NAME") or "")
         ptNickname = os.getenv("PT_NICKNAME") or ""
-        validLecturers: List[dosenSchema] = []
+        validLecturers: list[dosenSchema] = []
         seenIds = set()
 
-        with siakadConn.cursor(dictionary=True) as siakadCursor:
-            siakadCursor.execute("""
-                SELECT DISTINCT name AS dosen FROM dosen_list AS dl WHERE EXISTS
-                (SELECT 1 FROM dosen_kelas_laporan AS dkl WHERE dkl.dosen_uuid = dl.uuid) OR EXISTS
-                (SELECT 1 FROM mahasiswa_academic_guidances AS mag WHERE mag.dosen_uuid = dl.uuid)
-            """)
-            uniqueLecturers = siakadCursor.fetchall()
+        hasTeachingClass = (
+            select(1)
+            .where(dosen_kelas_laporan.c.dosen_uuid == dosen_list.c.uuid)
+            .exists()
+        )
+        hasAcademicGuidance = (
+            select(1)
+            .where(mahasiswa_academic_guidances.c.dosen_uuid == dosen_list.c.uuid)
+            .exists()
+        )
+        lecturerQuery = (
+            select(dosen_list.c.name.label("dosen"))
+            .where(or_(hasTeachingClass, hasAcademicGuidance))
+            .distinct()
+        )
+        uniqueLecturers = siakadDb.execute(lecturerQuery).mappings().all()
 
         total = len(uniqueLecturers)
 
@@ -69,7 +104,7 @@ def sync(siakadConn = Depends(getSiakadDb), pddiktiConn = Depends(getPddiktiDb))
                     diktiId = d.get("id")
                     if not diktiId or diktiId in seenIds:
                         continue
-                    
+
                     seenIds.add(diktiId)
 
                     validLecturer = dosenSchema(
@@ -88,44 +123,40 @@ def sync(siakadConn = Depends(getSiakadDb), pddiktiConn = Depends(getPddiktiDb))
                     time.sleep(random.uniform(1.0, 2.0))
 
         if validLecturers:
-            upsert_query = """
-                INSERT INTO dosen (dikti_id, name, nidn, nuptk, program_study, pt_name, pt_nickname) 
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                ON DUPLICATE KEY UPDATE 
-                    name = VALUES(name), 
-                    nidn = VALUES(nidn), 
-                    nuptk = VALUES(nuptk), 
-                    program_study = VALUES(program_study), 
-                    pt_name = VALUES(pt_name), 
-                    pt_nickname = VALUES(pt_nickname)
-            """
-            
-            values_to_upsert = [
-                (
-                    item.dikti_id,
-                    item.name,
-                    item.nidn,
-                    item.nuptk,
-                    item.program_study,
-                    item.pt_name,
-                    item.pt_nickname,
-                )
+            valuesToUpsert = [
+                {
+                    "dikti_id": item.dikti_id,
+                    "name": item.name,
+                    "nidn": item.nidn,
+                    "nuptk": item.nuptk,
+                    "program_study": item.program_study,
+                    "pt_name": item.pt_name,
+                    "pt_nickname": item.pt_nickname,
+                }
                 for item in validLecturers
             ]
 
-            with pddiktiConn.cursor(dictionary=True) as pddiktiCursor:
-                pddiktiCursor.executemany(upsert_query, values_to_upsert)
-            
-            pddiktiConn.commit()
+            upsertQuery = mysql_insert(Dosen).values(valuesToUpsert)
+            upsertQuery = upsertQuery.on_duplicate_key_update(
+                name=upsertQuery.inserted.name,
+                nidn=upsertQuery.inserted.nidn,
+                nuptk=upsertQuery.inserted.nuptk,
+                program_study=upsertQuery.inserted.program_study,
+                pt_name=upsertQuery.inserted.pt_name,
+                pt_nickname=upsertQuery.inserted.pt_nickname,
+            )
+
+            pddiktiDb.execute(upsertQuery)
+            pddiktiDb.commit()
 
         return validLecturers
 
     except ValidationError as e:
-        pddiktiConn.rollback()
+        pddiktiDb.rollback()
         raise HTTPException(status_code=422, detail=e.errors())
-    except Error as e:
-        pddiktiConn.rollback()
-        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+    except SQLAlchemyError as e:
+        pddiktiDb.rollback()
+        raise HTTPException(status_code=500, detail=f"Database error: {e!s}")
     except Exception as e:
-        pddiktiConn.rollback()
-        raise HTTPException(status_code=500, detail=f"Sync error: {str(e)}")
+        pddiktiDb.rollback()
+        raise HTTPException(status_code=500, detail=f"Sync error: {e!s}")
