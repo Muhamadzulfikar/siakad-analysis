@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-def get_pddikti_db():
+def getPddiktiDb():
     conn = None
     try:
         conn = mysql.connector.connect(
@@ -22,7 +22,7 @@ def get_pddikti_db():
         if conn and conn.is_connected():
             conn.close()
 
-def get_siakad_db():
+def getSiakadDb():
     conn = None
     try:
         conn = mysql.connector.connect(
