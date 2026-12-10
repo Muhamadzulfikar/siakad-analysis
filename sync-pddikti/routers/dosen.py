@@ -2,6 +2,7 @@ import os
 import time
 import random
 from typing import List
+import string
 from fastapi import APIRouter, Depends, HTTPException
 from mysql.connector import Error
 from pydantic import ValidationError
@@ -20,27 +21,42 @@ def sync(
     pddikti_conn = Depends(get_pddikti_db)
 ):
     unique_lecturer_query = """
-        SELECT DISTINCT
-            dl.name AS dosen
-        FROM
-            dosen_kelas_laporan AS dkl
-        JOIN 
-            dosen_list AS dl ON dkl.dosen_uuid = dl.uuid AND dl.deleted_at IS NULL
-        WHERE
-            dkl.deleted_at IS NULL
+    SELECT DISTINCT name AS dosen
+    FROM
+        dosen_list AS dl 
+    WHERE
+        EXISTS (
+            SELECT 1 
+            FROM
+                dosen_kelas_laporan AS dkl
+            WHERE
+                dkl.dosen_uuid = dl.uuid
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM
+                mahasiswa_academic_guidances AS mag
+            WHERE
+                mag.dosen_uuid = dl.uuid
+        )
     """
 
     upsert_dosen_query = """
-        INSERT INTO dosen (dikti_id, name, nidn, nuptk, program_study)
-        VALUES (%s, %s, %s, %s, %s)
-        ON DUPLICATE KEY UPDATE
-            name = VALUES(name),
-            nidn = VALUES(nidn),
-            nuptk = VALUES(nuptk),
-            program_study = VALUES(program_study)
+    INSERT INTO dosen
+        (dikti_id, name, nidn, nuptk, program_study, pt_name, pt_nickname)
+    VALUES
+        (%s, %s, %s, %s, %s, %s, %s)
+    ON DUPLICATE KEY UPDATE
+        name = VALUES(name),
+        nidn = VALUES(nidn),
+        nuptk = VALUES(nuptk),
+        program_study = VALUES(program_study),
+        pt_name = VALUES(pt_name),
+        pt_nickname = VALUES(pt_nickname)
     """
 
-    pt_name = os.getenv("PT_NAME")
+    pt_name = string.capwords(os.getenv("PT_NAME"))
+    pt_nickname = os.getenv("PT_NICKNAME")
 
     try:
         with siakad_conn.cursor(dictionary=True) as siakad_cursor:
@@ -52,24 +68,24 @@ def sync(
 
         with Client() as pdd, pddikti_conn.cursor(dictionary=True) as pddikti_cursor:
             for index, lecturer in enumerate(unique_lecturers):
-                nama_dosen = lecturer["dosen"]
-                search_results = pdd.search_dosen(f"{nama_dosen} ITEBA")
+                search_results = pdd.search_dosen(f"{lecturer['dosen']} {pt_nickname}")
 
-                # Pastikan dict 'data' ada dan tidak kosong
-                data_list = search_results.get("data") if isinstance(search_results, dict) else []
+                data_list = (search_results.get("data") or []) if isinstance(search_results, dict) else []
 
                 top_match = next(
-                    (d for d in data_list if d.get("nama_pt") == pt_name),
+                    (d for d in data_list if string.capwords(d.get("nama_pt")) == pt_name),
                     None
                 )
 
                 if top_match:
                     dosen_valid = dosenSchema(
-                        dikti_id=top_match.get("id"),
-                        name=top_match.get("nama"),
-                        nidn=top_match.get("nidn"),
-                        nuptk=top_match.get("nuptk"),
-                        program_study=top_match.get("nama_prodi")
+                        dikti_id = top_match.get("id"),
+                        name = string.capwords(top_match.get("nama")),
+                        nidn = top_match.get("nidn"),
+                        nuptk = top_match.get("nuptk"),
+                        program_study = string.capwords(top_match.get("nama_prodi")),
+                        pt_name = string.capwords(top_match.get("nama_pt")),
+                        pt_nickname = top_match.get("sinkatan_pt")
                     )
 
                     pddikti_cursor.execute(
@@ -80,6 +96,8 @@ def sync(
                             dosen_valid.nidn,
                             dosen_valid.nuptk,
                             dosen_valid.program_study,
+                            dosen_valid.pt_name,
+                            dosen_valid.pt_nickname,
                         )
                     )
 

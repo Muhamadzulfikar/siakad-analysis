@@ -16,7 +16,9 @@ class dosenSchema(BaseModel):
     name: str = Field(..., min_length=1)
     nidn: Optional['str'] = None
     nuptk: Optional['str'] = None
-    program_study: str = Field(..., min_length=1)
+    program_study: Optional['str'] = None
+    pt_name: Optional['str'] = None
+    pt_nickname: Optional['str'] = None
 
 class dosenProfileSchema(BaseModel):
     dosen_dikti_id: str = Field(..., min_length=1)
