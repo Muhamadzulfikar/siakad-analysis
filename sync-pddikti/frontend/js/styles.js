@@ -1,5 +1,5 @@
 const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const BTN = {
   primary: `${BUTTON_BASE} bg-pine text-white hover:bg-pine-dark focus-visible:ring-pine/40`,
@@ -11,6 +11,9 @@ export const BTN = {
 
 export const INPUT =
   "w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-sm text-ink transition placeholder:text-muted/60 focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/15";
+
+export const ICON_BTN =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition hover:border-pine/40 hover:bg-pine-light hover:text-pine-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine/30 disabled:cursor-not-allowed disabled:opacity-60";
 
 export const LABEL = "mb-1.5 block text-xs font-bold uppercase tracking-[0.12em] text-muted";
 

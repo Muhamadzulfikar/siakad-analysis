@@ -1,4 +1,4 @@
-import { API_BASE } from "./config.js";
+import { API_BASE, TEACHING_HISTORY_API_BASE } from "./config.js";
 
 export class ApiError extends Error {
   constructor(message, status = 0, detail = null) {
@@ -44,7 +44,7 @@ export function formatDetail(payload) {
   return String(detail);
 }
 
-async function request(path, options = {}) {
+async function request(base, path, options = {}) {
   const headers = {
     Accept: "application/json",
     ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -54,7 +54,7 @@ async function request(path, options = {}) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    response = await fetch(`${base}${path}`, { ...options, headers });
   } catch {
     throw new ApiError(
       "Tidak dapat menghubungi server. Pastikan backend FastAPI sedang berjalan."
@@ -87,20 +87,28 @@ async function request(path, options = {}) {
 }
 
 export function listDosen() {
-  return request("/", { method: "GET" });
+  return request(API_BASE, "/", { method: "GET" });
 }
 
 export function createDosen(payload) {
-  return request("/", {
+  return request(API_BASE, "/", {
     method: "POST",
     body: JSON.stringify(payload)
   });
 }
 
 export function compareDosen() {
-  return request("/compare", { method: "GET" });
+  return request(API_BASE, "/compare", { method: "GET" });
 }
 
 export function syncDosen() {
-  return request("/sync", { method: "POST" });
+  return request(API_BASE, "/sync", { method: "POST" });
+}
+
+export function syncDosenTeachingHistory(diktiId) {
+  return request(
+    TEACHING_HISTORY_API_BASE,
+    `/${encodeURIComponent(diktiId)}/sync`,
+    { method: "POST" }
+  );
 }

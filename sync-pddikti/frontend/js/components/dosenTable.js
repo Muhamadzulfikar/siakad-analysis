@@ -2,6 +2,7 @@ import { copyText, el } from "../utils/dom.js";
 import { display, formatNumber, initials } from "../utils/format.js";
 import { icon } from "../utils/icons.js";
 import { TABLE_HEAD } from "../styles.js";
+import { createRowActionMenu } from "./rowActionMenu.js";
 
 const CELL = "px-5 py-3.5 align-middle";
 const MUTED_CELL = "px-5 py-3.5 align-middle text-xs text-muted";
@@ -42,9 +43,28 @@ function copyButton(value) {
   return button;
 }
 
-function rowDosen(item) {
+function rowDosen(item, { syncActions, isRowSyncing, onSyncAction }) {
+  const busy = Boolean(isRowSyncing?.(item));
+  const actionCell = syncActions.length
+    ? el("td", {
+        class:
+          "sticky right-0 z-10 border-l border-line/70 bg-surface px-3 py-3.5 text-right align-middle transition-colors group-hover:bg-[#f9f7f2]"
+      }, [
+        createRowActionMenu({
+          title: display(item.name),
+          subtitle: display(item.program_study, ""),
+          actions: syncActions,
+          busy,
+          busyLabel: `Menyinkronkan data ${display(item.name)}…`,
+          onSelect: (action) => onSyncAction?.(item, action)
+        })
+      ])
+    : null;
+
   return el("tr", {
-    class: "border-b border-line/70 transition-colors last:border-b-0 hover:bg-paper/60"
+    class:
+      "group border-b border-line/70 transition-colors last:border-b-0 hover:bg-paper/60",
+    "aria-busy": busy ? "true" : null
   }, [
     el("td", { class: CELL }, [
       el("div", { class: "flex items-center gap-3" }, [
@@ -102,7 +122,8 @@ function rowDosen(item) {
             text: display(item.pt_nickname)
           })
         : null
-    ])
+    ]),
+    actionCell
   ]);
 }
 
@@ -120,7 +141,16 @@ function paginationButton({ label, direction, disabled }) {
   );
 }
 
-export function renderDosenTable({ rows, total, page, pageSize, onPageChange }) {
+export function renderDosenTable({
+  rows,
+  total,
+  page,
+  pageSize,
+  onPageChange,
+  syncActions = [],
+  isRowSyncing,
+  onSyncAction
+}) {
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -130,17 +160,32 @@ export function renderDosenTable({ rows, total, page, pageSize, onPageChange }) 
     "aria-label": "Daftar dosen PDDIKTI"
   });
 
-  const thead = el("thead", {}, [
-    el("tr", {}, [
-      el("th", { scope: "col", class: TABLE_HEAD, text: "Dosen" }),
-      el("th", { scope: "col", class: TABLE_HEAD, text: "NIDN" }),
-      el("th", { scope: "col", class: `${TABLE_HEAD} hidden md:table-cell`, text: "NUPTK" }),
-      el("th", { scope: "col", class: `${TABLE_HEAD} hidden lg:table-cell`, text: "Program studi" }),
-      el("th", { scope: "col", class: `${TABLE_HEAD} hidden sm:table-cell`, text: "Perguruan tinggi" })
-    ])
-  ]);
+  const headerCells = [
+    el("th", { scope: "col", class: TABLE_HEAD, text: "Dosen" }),
+    el("th", { scope: "col", class: TABLE_HEAD, text: "NIDN" }),
+    el("th", { scope: "col", class: `${TABLE_HEAD} hidden md:table-cell`, text: "NUPTK" }),
+    el("th", { scope: "col", class: `${TABLE_HEAD} hidden lg:table-cell`, text: "Program studi" }),
+    el("th", { scope: "col", class: `${TABLE_HEAD} hidden sm:table-cell`, text: "Perguruan tinggi" })
+  ];
 
-  const tbody = el("tbody", {}, rows.map(rowDosen));
+  if (syncActions.length) {
+    headerCells.push(
+      el("th", {
+        scope: "col",
+        class:
+          "sticky right-0 z-10 w-14 whitespace-nowrap border-l border-line bg-paper px-3 py-3 text-right text-[10px] font-bold uppercase tracking-[0.16em] text-muted",
+        text: "Aksi"
+      })
+    );
+  }
+
+  const thead = el("thead", {}, [el("tr", {}, headerCells)]);
+
+  const tbody = el(
+    "tbody",
+    {},
+    rows.map((item) => rowDosen(item, { syncActions, isRowSyncing, onSyncAction }))
+  );
 
   const prevButton = paginationButton({
     label: "Halaman sebelumnya",

@@ -2,7 +2,10 @@ import { listDosen } from "../api.js";
 import { el } from "../utils/dom.js";
 import { display, formatNumber } from "../utils/format.js";
 import { icon } from "../utils/icons.js";
+import { notify } from "../utils/toast.js";
 import { BADGE, BTN, CARD, EYEBROW, INPUT } from "../styles.js";
+import { DOSEN_SYNC_ACTIONS } from "../dosenSyncActions.js";
+import { closeOpenRowActionMenu } from "../components/rowActionMenu.js";
 import { openDosenForm } from "../components/dosenForm.js";
 import { renderDosenTable } from "../components/dosenTable.js";
 import { tableSkeleton } from "../components/skeleton.js";
@@ -31,6 +34,7 @@ export const dosenPage = {
     let searchInput = null;
     let countLabel = null;
     let resultsHost = null;
+    const activeSyncs = new Set();
 
     const root = el("div", { class: "animate-rise" });
     const headerHost = el("div");
@@ -233,6 +237,54 @@ export const dosenPage = {
       return sorted;
     }
 
+    const syncKey = (dosen, action) => `${dosen.dikti_id}::${action.id}`;
+
+    const isDosenSyncing = (dosen) =>
+      DOSEN_SYNC_ACTIONS.some((action) =>
+        activeSyncs.has(syncKey(dosen, action))
+      );
+
+    async function runSyncAction(dosen, action) {
+      const key = syncKey(dosen, action);
+
+      if (activeSyncs.has(key)) {
+        return;
+      }
+
+      activeSyncs.add(key);
+      renderResults();
+
+      try {
+        const result = await action.run(dosen);
+        const count = action.summarize?.(result) ?? 0;
+
+        if (count > 0) {
+          notify.success(
+            action.successTitle ?? "Sinkronisasi selesai",
+            action.successMessage?.(count, dosen) ??
+              `${count} data berhasil disimpan.`
+          );
+        } else {
+          notify.warning(
+            action.emptyTitle ?? "Tidak ada data yang cocok",
+            action.emptyMessage?.(dosen) ??
+              `Tidak ada data yang ditemukan untuk ${dosen.name}.`
+          );
+        }
+      } catch (syncError) {
+        notify.error(
+          `Gagal sinkronisasi ${action.label.toLowerCase()}`,
+          syncError.message || "Terjadi kesalahan saat menghubungi server."
+        );
+      } finally {
+        activeSyncs.delete(key);
+
+        if (!destroyed) {
+          renderResults();
+        }
+      }
+    }
+
     function emptyFilterCard() {
       const reset = el(
         "button",
@@ -361,6 +413,8 @@ export const dosenPage = {
         return;
       }
 
+      closeOpenRowActionMenu();
+
       const filtered = filteredRows();
       const total = filtered.length;
       const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -388,6 +442,9 @@ export const dosenPage = {
           total,
           page,
           pageSize: PAGE_SIZE,
+          syncActions: DOSEN_SYNC_ACTIONS,
+          isRowSyncing: isDosenSyncing,
+          onSyncAction: runSyncAction,
           onPageChange: (nextPage) => {
             if (nextPage < 1 || nextPage > totalPages || nextPage === page) {
               return;
@@ -456,6 +513,7 @@ export const dosenPage = {
     return () => {
       destroyed = true;
       window.clearTimeout(searchTimer);
+      closeOpenRowActionMenu();
     };
   }
 };

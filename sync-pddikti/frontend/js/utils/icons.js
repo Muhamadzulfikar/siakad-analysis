@@ -9,6 +9,8 @@ const ICONS = {
     '<path d="M20 11a8.1 8.1 0 0 0-14.7-4L3 9.5" /><path d="M3 4.5v5h5" /><path d="M4 13a8.1 8.1 0 0 0 14.7 4L21 14.5" /><path d="M21 19.5v-5h-5" />',
   sync:
     '<path d="M4 8h13" /><path d="m14 5 3 3-3 3" /><path d="M20 16H7" /><path d="m10 13-3 3 3 3" />',
+  "book-open":
+    '<path d="M12 6.5C10.5 5.2 8.2 4.5 5.5 4.5h-2v13h2c2.7 0 5 .7 6.5 2 1.5-1.3 3.8-2 6.5-2h2v-13h-2c-2.7 0-5 .7-6.5 2Z" /><path d="M12 6.5v13" />',
   plus: '<path d="M12 5v14M5 12h14" />',
   search: '<circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />',
   close: '<path d="m6 6 12 12M18 6 6 18" />',
