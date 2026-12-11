@@ -1,16 +1,6 @@
 from typing import Optional
 from pydantic import BaseModel, Field
 
-class ptSchema(BaseModel):
-    dikti_id: str = Field(..., min_length=1)
-    name: str = Field(..., min_length=1)
-    code: str = Field(..., min_length=1)
-    nickname: str = Field(..., min_length=1)
-
-class prodiSchema(BaseModel):
-    pt_dikti_id: str = Field(..., min_length=1)
-    dikti_id: str = Field(..., min_length=1)
-
 class dosenSchema(BaseModel):
     dikti_id: str = Field(..., min_length=1)
     name: str = Field(..., min_length=1)
@@ -19,6 +9,14 @@ class dosenSchema(BaseModel):
     program_study: Optional['str'] = None
     pt_name: Optional['str'] = None
     pt_nickname: Optional['str'] = None
+
+class dosenTeachingHistorySchema(BaseModel):
+    dosen_dikti_id: str = Field(..., min_length=1)
+    semester: str = Field(..., min_length=1)
+    course_code: str = Field(..., min_length=1)
+    class_code: str = Field(..., min_length=1)
+    course_name: str = Field(..., min_length=1)
+    pt_name: str = Field(..., min_length=1)
 
 class dosenProfileSchema(BaseModel):
     dosen_dikti_id: str = Field(..., min_length=1)
