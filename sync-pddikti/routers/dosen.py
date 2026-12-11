@@ -25,6 +25,24 @@ router = APIRouter(
     tags=["Dosen"]
 )
 
+@router.get('/', response_model = list[dosenSchema])
+def all(pddiktiDb: Session = Depends(get_pddikti_db)):
+    try:
+        pddiktiLecturer = pddiktiDb.execute(
+            select(Dosen)
+        ).scalars().all()
+
+        return pddiktiLecturer
+    except ValidationError as e:
+        pddiktiDb.rollback()
+        raise HTTPException(status_code=422, detail=e.errors())
+    except SQLAlchemyError as e:
+        pddiktiDb.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        pddiktiDb.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.post('/', status_code=201)
 def add(item: dosenSchema, pddiktiDb: Session = Depends(get_pddikti_db)):
     try:
