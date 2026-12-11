@@ -1,0 +1,106 @@
+import { API_BASE } from "./config.js";
+
+export class ApiError extends Error {
+  constructor(message, status = 0, detail = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+export function formatDetail(payload) {
+  if (payload === null || payload === undefined) {
+    return "";
+  }
+
+  const detail = payload.detail ?? payload;
+
+  if (typeof detail === "string") {
+    return detail;
+  }
+
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (item && typeof item === "object" && item.msg) {
+          const location = Array.isArray(item.loc) ? item.loc.slice(1).join(".") : "";
+          return location ? `${location}: ${item.msg}` : item.msg;
+        }
+
+        return typeof item === "string" ? item : JSON.stringify(item);
+      })
+      .join("; ");
+  }
+
+  if (typeof detail === "object") {
+    try {
+      return JSON.stringify(detail);
+    } catch {
+      return String(detail);
+    }
+  }
+
+  return String(detail);
+}
+
+async function request(path, options = {}) {
+  const headers = {
+    Accept: "application/json",
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...options.headers
+  };
+
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  } catch {
+    throw new ApiError(
+      "Tidak dapat menghubungi server. Pastikan backend FastAPI sedang berjalan."
+    );
+  }
+
+  const contentType = response.headers.get("content-type") ?? "";
+  let payload = null;
+
+  if (contentType.includes("application/json")) {
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+  } else {
+    const text = await response.text().catch(() => "");
+    payload = text || null;
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      formatDetail(payload) || `Permintaan gagal (HTTP ${response.status}).`,
+      response.status,
+      payload
+    );
+  }
+
+  return payload;
+}
+
+export function listDosen() {
+  return request("/", { method: "GET" });
+}
+
+export function createDosen(payload) {
+  return request("/", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function compareDosen() {
+  return request("/compare", { method: "GET" });
+}
+
+export function syncDosen() {
+  return request("/sync", { method: "POST" });
+}
