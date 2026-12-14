@@ -117,7 +117,7 @@ export const dosenPage = {
               el("p", {
                 class: "mt-2 max-w-xl text-sm leading-relaxed text-muted",
                 text:
-                  "Daftar dosen yang tersimpan di database PDDIKTI lokal. Gunakan pencarian untuk menemukan NIDN atau program studi tertentu."
+                  "Daftar dosen yang tersimpan di database PDDIKTI lokal. Gunakan pencarian untuk menemukan program studi tertentu."
               })
             ]),
             el("div", { class: "flex items-center gap-2" }, [
@@ -133,7 +133,7 @@ export const dosenPage = {
       const input = el("input", {
         type: "search",
         value: query,
-        placeholder: "Cari nama, NIDN, NUPTK, prodi…",
+        placeholder: "Cari nama, prodi…",
         class: `${INPUT} pl-10`,
         "aria-label": "Cari dosen"
       });
@@ -202,11 +202,8 @@ export const dosenPage = {
             [
               item.name,
               item.dikti_id,
-              item.nidn,
-              item.nuptk,
               item.program_study,
-              item.pt_name,
-              item.pt_nickname
+              item.pt_name
             ]
               .map((value) => display(value, ""))
               .join(" ")

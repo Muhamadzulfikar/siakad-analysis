@@ -57,7 +57,7 @@ export function createSyncResult({ result, completedAt }) {
           el("p", {
             class: "mt-1 max-w-md text-xs leading-relaxed text-muted",
             text:
-              "Sinkronisasi tidak menemukan dosen dengan nama perguruan tinggi yang sesuai. Periksa nilai PT_NAME dan PT_NICKNAME pada environment server, lalu jalankan ulang."
+              "Sinkronisasi tidak menemukan dosen dengan nama perguruan tinggi yang sesuai. Periksa nilai PT_NAME dan pada environment server, lalu jalankan ulang."
           })
         ]
       )
@@ -76,7 +76,6 @@ export function createSyncResult({ result, completedAt }) {
     el("thead", {}, [
       el("tr", {}, [
         el("th", { scope: "col", class: TABLE_HEAD, text: "Dosen" }),
-        el("th", { scope: "col", class: TABLE_HEAD, text: "NIDN" }),
         el("th", { scope: "col", class: `${TABLE_HEAD} hidden md:table-cell`, text: "Program studi" }),
         el("th", { scope: "col", class: `${TABLE_HEAD} hidden sm:table-cell`, text: "Perguruan tinggi" })
       ])
@@ -112,12 +111,6 @@ export function createSyncResult({ result, completedAt }) {
                   })
                 ])
               ])
-            ]),
-            el("td", { class: "px-5 py-3" }, [
-              el("span", {
-                class: "font-mono text-[11px] text-ink",
-                text: display(item.nidn)
-              })
             ]),
             el("td", { class: "hidden px-5 py-3 md:table-cell" }, [
               el("p", {

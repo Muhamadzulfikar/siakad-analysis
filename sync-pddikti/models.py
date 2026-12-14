@@ -9,14 +9,11 @@ from database import Base
 class Dosen(Base):
     __tablename__ = "dosen"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    dikti_id: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    dikti_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    nidn: Mapped[str] = mapped_column(String(255), nullable=False, default="")
-    nuptk: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     program_study: Mapped[str | None] = mapped_column(String(255))
     pt_name: Mapped[str | None] = mapped_column(String(255))
-    pt_nickname: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime | None] = mapped_column(
         TIMESTAMP, server_default=func.current_timestamp()
     )

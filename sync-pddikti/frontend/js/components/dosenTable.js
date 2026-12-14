@@ -91,18 +91,6 @@ function rowDosen(item, { syncActions, isRowSyncing, onSyncAction }) {
         ])
       ])
     ]),
-    el("td", { class: MUTED_CELL }, [
-      el("span", {
-        class: "font-mono text-[11px] text-ink",
-        text: display(item.nidn)
-      })
-    ]),
-    el("td", { class: `${MUTED_CELL} hidden md:table-cell` }, [
-      el("span", {
-        class: "font-mono text-[11px] text-muted",
-        text: display(item.nuptk)
-      })
-    ]),
     el("td", { class: `${CELL} hidden lg:table-cell` }, [
       el("p", {
         class: "max-w-[220px] truncate text-xs font-semibold text-ink",
@@ -110,18 +98,12 @@ function rowDosen(item, { syncActions, isRowSyncing, onSyncAction }) {
         title: display(item.program_study, "")
       })
     ]),
-    el("td", { class: `${CELL} hidden sm:table-cell` }, [
+    el("td", { class: `${CELL} hidden lg:table-cell` }, [
       el("p", {
         class: "max-w-[220px] truncate text-xs font-semibold text-ink",
         text: display(item.pt_name),
         title: display(item.pt_name, "")
-      }),
-      item.pt_nickname
-        ? el("p", {
-            class: "mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted",
-            text: display(item.pt_nickname)
-          })
-        : null
+      })
     ]),
     actionCell
   ]);
@@ -162,8 +144,6 @@ export function renderDosenTable({
 
   const headerCells = [
     el("th", { scope: "col", class: TABLE_HEAD, text: "Dosen" }),
-    el("th", { scope: "col", class: TABLE_HEAD, text: "NIDN" }),
-    el("th", { scope: "col", class: `${TABLE_HEAD} hidden md:table-cell`, text: "NUPTK" }),
     el("th", { scope: "col", class: `${TABLE_HEAD} hidden lg:table-cell`, text: "Program studi" }),
     el("th", { scope: "col", class: `${TABLE_HEAD} hidden sm:table-cell`, text: "Perguruan tinggi" })
   ];

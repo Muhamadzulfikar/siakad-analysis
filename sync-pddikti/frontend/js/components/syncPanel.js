@@ -164,7 +164,7 @@ export function createSyncPanel({ compare, onSynced }) {
       } else {
         notify.warning(
           "Sinkronisasi selesai",
-          "Tidak ada dosen yang cocok. Periksa konfigurasi PT_NAME dan PT_NICKNAME."
+          "Tidak ada dosen yang cocok. Periksa konfigurasi PT_NAME"
         );
       }
 

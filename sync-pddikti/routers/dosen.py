@@ -1,9 +1,12 @@
+from string import capwords
 import os
 import random
 import string
 import time
+import uuid6
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.encoders import jsonable_encoder
 from pddikti import Client
 from pydantic import ValidationError
 from sqlalchemy import or_, select
@@ -18,7 +21,7 @@ from models import (
     dosen_list,
     mahasiswa_academic_guidances,
 )
-from schemas import dosenSchema
+from schemas import dosenSchema, dosenCreateSchema
 
 router = APIRouter(
     prefix="/dosen",
@@ -35,7 +38,7 @@ def all(pddiktiDb: Session = Depends(get_pddikti_db)):
         return pddiktiLecturer
     except ValidationError as e:
         pddiktiDb.rollback()
-        raise HTTPException(status_code=422, detail=e.errors())
+        raise HTTPException(status_code=422, detail=jsonable_encoder(e.errors()))
     except SQLAlchemyError as e:
         pddiktiDb.rollback()
         raise HTTPException(status_code=500, detail=str(e))
@@ -44,16 +47,14 @@ def all(pddiktiDb: Session = Depends(get_pddikti_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post('/', status_code=201)
-def add(item: dosenSchema, pddiktiDb: Session = Depends(get_pddikti_db)):
+def add(item:dosenCreateSchema, pddiktiDb: Session = Depends(get_pddikti_db)):
     try:
         pddiktiDb.add(Dosen(
+            id=str(uuid6.uuid7()),
             dikti_id=item.dikti_id,
             name=item.name,
-            nidn="",
-            nuptk="",
             program_study=None,
-            pt_name=None,
-            pt_nickname=None,
+            pt_name=capwords(os.getenv("PT_NAME")),
         ))
 
         pddiktiDb.commit()
@@ -123,7 +124,6 @@ def compare(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Dep
 def sync(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depends(get_pddikti_db)):
     try:
         ptName = string.capwords(os.getenv("PT_NAME") or "")
-        ptNickname = os.getenv("PT_NICKNAME") or ""
         validLecturers: list[dosenSchema] = []
         seenIds = set()
 
@@ -148,7 +148,7 @@ def sync(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depend
 
         with Client() as pdd:
             for index, lecturer in enumerate(uniqueLecturers):
-                searchLecturers = pdd.search_dosen(f"{lecturer['dosen']} {ptNickname}")
+                searchLecturers = pdd.search_dosen(f"{lecturer['dosen']} {ptName}")
                 candidates = searchLecturers.get("data", []) if isinstance(searchLecturers, dict) else []
 
                 for d in candidates:
@@ -162,13 +162,11 @@ def sync(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depend
                     seenIds.add(diktiId)
 
                     validLecturer = dosenSchema(
+                        id=str(uuid6.uuid7()),
                         dikti_id=diktiId,
                         name=string.capwords(d.get("nama") or ""),
-                        nidn=d.get("nidn"),
-                        nuptk=d.get("nuptk"),
                         program_study=string.capwords(d.get("nama_prodi") or ""),
-                        pt_name=string.capwords(d.get("nama_pt") or ""),
-                        pt_nickname=d.get("sinkatan_pt"),
+                        pt_name=string.capwords(d.get("nama_pt") or "")
                     )
 
                     validLecturers.append(validLecturer)
@@ -179,13 +177,11 @@ def sync(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depend
         if validLecturers:
             valuesToUpsert = [
                 {
+                    "id": item.id,
                     "dikti_id": item.dikti_id,
                     "name": item.name,
-                    "nidn": item.nidn,
-                    "nuptk": item.nuptk,
                     "program_study": item.program_study,
-                    "pt_name": item.pt_name,
-                    "pt_nickname": item.pt_nickname,
+                    "pt_name": item.pt_name
                 }
                 for item in validLecturers
             ]
@@ -193,11 +189,8 @@ def sync(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depend
             upsertQuery = mysql_insert(Dosen).values(valuesToUpsert)
             upsertQuery = upsertQuery.on_duplicate_key_update(
                 name=upsertQuery.inserted.name,
-                nidn=upsertQuery.inserted.nidn,
-                nuptk=upsertQuery.inserted.nuptk,
                 program_study=upsertQuery.inserted.program_study,
                 pt_name=upsertQuery.inserted.pt_name,
-                pt_nickname=upsertQuery.inserted.pt_nickname,
             )
 
             pddiktiDb.execute(upsertQuery)
@@ -207,7 +200,7 @@ def sync(siakadDb: Session = Depends(get_siakad_db), pddiktiDb: Session = Depend
 
     except ValidationError as e:
         pddiktiDb.rollback()
-        raise HTTPException(status_code=422, detail=e.errors())
+        raise HTTPException(status_code=422, detail=jsonable_encoder(e.errors()))
     except SQLAlchemyError as e:
         pddiktiDb.rollback()
         raise HTTPException(status_code=500, detail=f"Database error: {e!s}")

@@ -91,7 +91,7 @@ export function openDosenForm({ onCreated } = {}) {
         icon("info", "mt-0.5 h-4 w-4 shrink-0 text-muted"),
         el("p", {
           text:
-            "NIDN, NUPTK, program studi, dan perguruan tinggi akan dilengkapi otomatis saat sinkronisasi dijalankan."
+            "Program studi dan perguruan tinggi akan dilengkapi otomatis saat sinkronisasi dijalankan."
         })
       ]
     ),
