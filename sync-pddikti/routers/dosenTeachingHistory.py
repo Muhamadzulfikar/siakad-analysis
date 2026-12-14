@@ -37,19 +37,20 @@ def sync(dosen_dikti_id: str, pddiktiDb: Session = Depends(get_pddikti_db)):
         histories = teachingHistory.get("data", []) if isinstance(teachingHistory, dict) else []
 
         for item in histories:
-            if string.capwords(item.get("nama_pt") or "") != ptName:
-                continue
+            for row in item.get("rows") or "":
+                if string.capwords(row.get("nama_pt") or "") != ptName:
+                    continue
 
-            validHistory = dosenTeachingHistorySchema(
-                dosen_dikti_id=dosen.dikti_id,
-                semester=item.get("nama_semester"),
-                course_code=item.get("kode_matkul"),
-                class_code=item.get("nama_kelas"),
-                course_name=item.get("nama_matkul"),
-                pt_name=item.get("nama_pt"),
-            )
+                validHistory = dosenTeachingHistorySchema(
+                    dosen_dikti_id=dosen.dikti_id,
+                    semester=item.get("semester"),
+                    course_code=row.get("kode_matkul"),
+                    class_code=row.get("nama_kelas"),
+                    course_name=row.get("nama_matkul"),
+                    pt_name=row.get("nama_pt"),
+                )
 
-            validHistories.append(validHistory)
+                validHistories.append(validHistory)
 
         if validHistories:
             valuesToUpsert = [
@@ -60,8 +61,7 @@ def sync(dosen_dikti_id: str, pddiktiDb: Session = Depends(get_pddikti_db)):
                     "class_code": item.class_code,
                     "course_name": item.course_name,
                     "pt_name": item.pt_name,
-                }
-                for item in validHistories
+                } for item in validHistories
             ]
 
             upsertQuery = mysql_insert(DosenTeachingHistory).values(valuesToUpsert)
