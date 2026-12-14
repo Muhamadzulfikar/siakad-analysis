@@ -18,11 +18,9 @@ with Client() as pdd:
     "data": [
         {
             "id":"string",
+            "href": "string",
             "nama": "string",
-            "nidn": "string",
-            "nuptk": "string",
             "nama_pt": "string",
-            "sinkatan_pt": "string",
             "nama_prodi": "string"
         }
     ]
@@ -70,12 +68,15 @@ with Client() as pdd:
 {
     "data": [
         {
-            "id_sdm": "string",
-            "nama_semester": "string",
-            "kode_matkul": "string",
-            "nama_matkul": "string",
-            "nama_kelas": "string",
-            "nama_pt": "string"
+            "semester": "2025/2026 Genap",
+            "rows": [
+                {
+                    "nama_matkul": "Tata Kelola Sistem Informasi",
+                    "kode_matkul": "IS4648",
+                    "nama_kelas": "8SIRA",
+                    "nama_pt": "Institut Teknologi Batam"
+                }
+            ]
         }
     ]
 }
