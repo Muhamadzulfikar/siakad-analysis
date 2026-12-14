@@ -4,7 +4,7 @@
 -- statement
 CREATE TABLE dosen_teaching_history (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    dosen_dikti_id VARCHAR(100) NOT NULL,
+    dosen_id VARCHAR(36) NOT NULL,
     semester VARCHAR(100) NOT NULL,
     course_code VARCHAR(100) NOT NULL,
     class_code VARCHAR(100) NOT NULL,
@@ -12,5 +12,6 @@ CREATE TABLE dosen_teaching_history (
     pt_name VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_lecturer_teaching (dosen_dikti_id, semester, course_code, class_code)
+    FOREIGN KEY (dosen_id) REFERENCES dosen(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_lecturer_teaching (dosen_id, semester, course_code, class_code)
 );
