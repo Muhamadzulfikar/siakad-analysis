@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import TIMESTAMP, Column, MetaData, String, Table, func
+from sqlalchemy import TIMESTAMP, Column, ForeignKey, MetaData, String, Table, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -23,12 +23,23 @@ class Dosen(Base):
 
 class DosenTeachingHistory(Base):
     __tablename__ = "dosen_teaching_history"
+    __table_args__ = (
+        UniqueConstraint(
+            "dosen_id",
+            "semester",
+            "course_code",
+            "class_code",
+            name="uq_lecturer_teaching",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    dosen_dikti_id: Mapped[str] = mapped_column(String(255), nullable=False)
-    semester: Mapped[str] = mapped_column(String(255), nullable=False)
-    course_code: Mapped[str] = mapped_column(String(255), nullable=False)
-    class_code: Mapped[str] = mapped_column(String(255), nullable=False)
+    dosen_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("dosen.id", ondelete="CASCADE"), nullable=False
+    )
+    semester: Mapped[str] = mapped_column(String(100), nullable=False)
+    course_code: Mapped[str] = mapped_column(String(100), nullable=False)
+    class_code: Mapped[str] = mapped_column(String(100), nullable=False)
     course_name: Mapped[str] = mapped_column(String(255), nullable=False)
     pt_name: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime | None] = mapped_column(

@@ -35,27 +35,43 @@ def sync(dosen_dikti_id: str, pddiktiDb: Session = Depends(get_pddikti_db)):
             teachingHistory = pdd.get_dosen_teaching_history(dosen_id=dosen.dikti_id)
 
         histories = teachingHistory.get("data", []) if isinstance(teachingHistory, dict) else []
+        seenHistoryKeys = set()
 
         for item in histories:
-            for row in item.get("rows") or "":
+            rows = (item.get("rows") or []) if isinstance(item, dict) else []
+
+            for row in rows:
                 if string.capwords(row.get("nama_pt") or "") != ptName:
                     continue
 
-                validHistory = dosenTeachingHistorySchema(
-                    dosen_dikti_id=dosen.dikti_id,
-                    semester=item.get("semester"),
-                    course_code=row.get("kode_matkul"),
-                    class_code=row.get("nama_kelas"),
-                    course_name=row.get("nama_matkul"),
-                    pt_name=row.get("nama_pt"),
-                )
+                semester = item.get("semester")
+                courseCode = row.get("kode_matkul")
+                classCode = row.get("nama_kelas")
+                courseName = row.get("nama_matkul")
+                historyKey = (semester, courseCode, classCode)
 
+                if historyKey in seenHistoryKeys:
+                    continue
+
+                try:
+                    validHistory = dosenTeachingHistorySchema(
+                        dosen_id=dosen.id,
+                        semester=semester,
+                        course_code=courseCode,
+                        class_code=classCode,
+                        course_name=courseName,
+                        pt_name=ptName,
+                    )
+                except ValidationError:
+                    continue
+
+                seenHistoryKeys.add(historyKey)
                 validHistories.append(validHistory)
 
         if validHistories:
             valuesToUpsert = [
                 {
-                    "dosen_dikti_id": item.dosen_dikti_id,
+                    "dosen_id": item.dosen_id,
                     "semester": item.semester,
                     "course_code": item.course_code,
                     "class_code": item.class_code,
@@ -66,9 +82,6 @@ def sync(dosen_dikti_id: str, pddiktiDb: Session = Depends(get_pddikti_db)):
 
             upsertQuery = mysql_insert(DosenTeachingHistory).values(valuesToUpsert)
             upsertQuery = upsertQuery.on_duplicate_key_update(
-                semester=upsertQuery.inserted.semester,
-                course_code=upsertQuery.inserted.course_code,
-                class_code=upsertQuery.inserted.class_code,
                 course_name=upsertQuery.inserted.course_name,
                 pt_name=upsertQuery.inserted.pt_name,
             )
