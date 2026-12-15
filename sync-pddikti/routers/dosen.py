@@ -213,7 +213,6 @@ def search(name: str, pddiktiDb: Session = Depends(get_pddikti_db)):
     try:
         ptName = string.capwords(os.getenv("PT_NAME") or "")
         seenLecturerIds = set()
-        seenValidLecturerIds = set()
         validLecturers: list[dosenSchema] = []
         validHistories: list[dosenTeachingHistorySchema] = []
 
@@ -226,7 +225,7 @@ def search(name: str, pddiktiDb: Session = Depends(get_pddikti_db)):
             lecturers = search.get("data", []) if isinstance(search, dict) else []
 
             for lecturer in lecturers:
-                diktiId = lecturer.get('id')
+                diktiId = lecturer.get("id")
 
                 if not diktiId or diktiId in seenLecturerIds or diktiId in existingDiktiIds:
                     continue
@@ -234,42 +233,60 @@ def search(name: str, pddiktiDb: Session = Depends(get_pddikti_db)):
                 seenLecturerIds.add(diktiId)
 
                 teachingHistory = pdd.get_dosen_teaching_history(dosen_id=diktiId)
+                time.sleep(random.uniform(1.0, 2.0))
                 teachingHistories = teachingHistory.get("data", []) if isinstance(teachingHistory, dict) else []
 
+                dosenId = str(uuid6.uuid7())
+                seenHistoryKeys = set()
+                lecturerAdded = False
+
                 for history in teachingHistories:
-                    rows = history.get("rows", []) if isinstance(history, dict) else []
+                    rows = (history.get("rows") or []) if isinstance(history, dict) else []
 
                     for row in rows:
                         if string.capwords(row.get("nama_pt") or "") != ptName:
                             continue
 
-                        if diktiId not in seenValidLecturerIds:
-                            dosenId = str(uuid6.uuid7()); 
-                            
-                            validLecturer = dosenSchema(
-                                id = dosenId,
-                                dikti_id = diktiId,
-                                name = string.capwords(lecturer.get("nama") or ""),
-                                program_study = None,
-                                pt_name = ptName
-                            )
+                        semester = history.get("semester")
+                        courseCode = row.get("kode_matkul")
+                        classCode = row.get("nama_kelas")
+                        courseName = row.get("nama_matkul")
+                        historyKey = (semester, courseCode, classCode)
 
-                            validLecturers.append(validLecturer)
-                            
-                            seenValidLecturerIds.add(diktiId)
+                        if historyKey in seenHistoryKeys:
+                            continue
 
+                        try:
                             validHistory = dosenTeachingHistorySchema(
-                                dosen_id = dosenId,
-                                semester = history.get("semester"),
-                                course_code=row.get("kode_matkul"),
-                                class_code=row.get("nama_kelas"),
-                                course_name=row.get("nama_matkul"),
-                                pt_name=row.get("nama_pt"),
+                                dosen_id=dosenId,
+                                semester=semester,
+                                course_code=courseCode,
+                                class_code=classCode,
+                                course_name=courseName,
+                                pt_name=ptName,
                             )
 
-                            validHistories.append(validHistory)
+                            validLecturer = None
 
-        if validLecturers and validHistories:
+                            if not lecturerAdded:
+                                validLecturer = dosenSchema(
+                                    id=dosenId,
+                                    dikti_id=diktiId,
+                                    name=string.capwords(lecturer.get("nama") or ""),
+                                    program_study=None,
+                                    pt_name=ptName,
+                                )
+                        except ValidationError:
+                            continue
+
+                        seenHistoryKeys.add(historyKey)
+                        validHistories.append(validHistory)
+
+                        if validLecturer is not None:
+                            validLecturers.append(validLecturer)
+                            lecturerAdded = True
+
+        if validLecturers:
             upsertLecturers = [
                 {
                     "id": item.id,
@@ -292,6 +309,7 @@ def search(name: str, pddiktiDb: Session = Depends(get_pddikti_db)):
             pddiktiDb.execute(upsertLecturerQuery)
             pddiktiDb.flush()
 
+        if validHistories:
             upsertTeachingHistory = [
                 {
                     "dosen_id": item.dosen_id,
@@ -306,14 +324,13 @@ def search(name: str, pddiktiDb: Session = Depends(get_pddikti_db)):
 
             upsertTeachingHistoryQuery = mysql_insert(DosenTeachingHistory).values(upsertTeachingHistory)
             upsertTeachingHistoryQuery = upsertTeachingHistoryQuery.on_duplicate_key_update(
-                semester=upsertTeachingHistoryQuery.inserted.semester,
-                course_code=upsertTeachingHistoryQuery.inserted.course_code,
-                class_code=upsertTeachingHistoryQuery.inserted.class_code,
                 course_name=upsertTeachingHistoryQuery.inserted.course_name,
                 pt_name=upsertTeachingHistoryQuery.inserted.pt_name,
             )
 
             pddiktiDb.execute(upsertTeachingHistoryQuery)
+
+        if validLecturers or validHistories:
             pddiktiDb.commit()
 
         return validLecturers
