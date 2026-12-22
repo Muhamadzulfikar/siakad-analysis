@@ -233,7 +233,10 @@ export const dashboardPage = {
             "mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]"
         },
         [
-          createMissingList({ names: compare.missing ?? [] }),
+          createMissingList({
+            names: compare.missing ?? [],
+            onSynced: () => load({ silent: true })
+          }),
           syncPanel.element
         ]
       );

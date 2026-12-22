@@ -1,10 +1,13 @@
+import { searchDosen } from "../api.js";
 import { el } from "../utils/dom.js";
 import { display, formatNumber, initials } from "../utils/format.js";
 import { icon } from "../utils/icons.js";
-import { BADGE, CARD, INPUT } from "../styles.js";
+import { notify } from "../utils/toast.js";
+import { BADGE, CARD, ICON_BTN, INPUT } from "../styles.js";
 
-export function createMissingList({ names = [] }) {
+export function createMissingList({ names = [], onSynced }) {
   let query = "";
+  const activeNames = new Set();
 
   const card = el("section", {
     class: `${CARD} flex h-full flex-col overflow-hidden`
@@ -137,6 +140,41 @@ export function createMissingList({ names = [] }) {
     ])
   ]);
 
+  const syncName = async (name) => {
+    if (activeNames.has(name)) {
+      return;
+    }
+
+    activeNames.add(name);
+    renderList();
+
+    try {
+      const result = await searchDosen(name);
+      const count = Array.isArray(result) ? result.length : 0;
+
+      if (count > 0) {
+        notify.success(
+          "Dosen tersinkron",
+          `${formatNumber(count)} dosen ${display(name, "")} berhasil disimpan.`
+        );
+        await onSynced?.(result, name);
+      } else {
+        notify.warning(
+          "Dosen tidak ditemukan",
+          `Tidak ada data dosen ${display(name, "")} yang cocok di PDDIKTI.`
+        );
+      }
+    } catch (error) {
+      notify.error(
+        "Sinkronisasi gagal",
+        error.message || "Terjadi kesalahan saat menghubungi server."
+      );
+    } finally {
+      activeNames.delete(name);
+      renderList();
+    }
+  };
+
   const renderList = () => {
     const filtered = query
       ? names.filter((name) => display(name, "").toLowerCase().includes(query))
@@ -165,20 +203,44 @@ export function createMissingList({ names = [] }) {
       el(
         "ul",
         { class: "divide-y divide-line/70" },
-        filtered.map((name) =>
-          el("li", { class: "flex items-center gap-3 px-5 py-3" }, [
+        filtered.map((name) => {
+          const isSyncing = activeNames.has(name);
+          const label = display(name, "");
+          const syncButton = el("button", {
+            type: "button",
+            class: isSyncing
+              ? "inline-flex h-8 w-8 shrink-0 cursor-wait items-center justify-center rounded-lg border border-pine/30 bg-pine-light text-pine-dark"
+              : ICON_BTN,
+            disabled: isSyncing,
+            title: isSyncing ? "Menyinkronkan…" : `Sinkronkan ${label}`,
+            "aria-label": isSyncing
+              ? `Menyinkronkan ${label}`
+              : `Sinkronkan ${label}`
+          });
+
+          syncButton.append(
+            icon(
+              isSyncing ? "refresh" : "sync",
+              `h-4 w-4 ${isSyncing ? "animate-spin" : ""}`
+            )
+          );
+          syncButton.addEventListener("click", () => syncName(name));
+
+          return el("li", { class: "flex items-center gap-3 px-5 py-3" }, [
             el("span", {
               class:
                 "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-marigold-soft text-[10px] font-extrabold text-[#8a5a12]",
               text: initials(name)
             }),
             el("p", {
-              class: "min-w-0 truncate text-sm font-semibold text-ink",
+              class:
+                "min-w-0 flex-1 truncate text-sm font-semibold text-ink",
               text: display(name),
               title: display(name, "")
-            })
-          ])
-        )
+            }),
+            syncButton
+          ]);
+        })
       )
     );
   };

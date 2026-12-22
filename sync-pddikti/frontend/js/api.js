@@ -105,6 +105,14 @@ export function syncDosen() {
   return request(API_BASE, "/sync", { method: "POST" });
 }
 
+export function searchDosen(name) {
+  return request(
+    API_BASE,
+    `/search?name=${encodeURIComponent(name)}`,
+    { method: "POST" }
+  );
+}
+
 export function syncDosenTeachingHistory(diktiId) {
   return request(
     TEACHING_HISTORY_API_BASE,

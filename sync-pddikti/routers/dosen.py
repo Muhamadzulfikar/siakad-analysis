@@ -221,7 +221,7 @@ def search(name: str, pddiktiDb: Session = Depends(get_pddikti_db)):
         )
 
         with Client() as pdd:
-            search = pdd.search_dosen(f"{name}")
+            search = pdd.search_dosen(f"{name} {ptName}")
             lecturers = search.get("data", []) if isinstance(search, dict) else []
 
             for lecturer in lecturers:
